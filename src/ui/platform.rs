@@ -172,7 +172,13 @@ pub(crate) fn dispatch_platform_event(
         };
         snapshot.apply(&ui);
         if toggle_window {
+            #[cfg(not(target_os = "linux"))]
             crate::tray::toggle_main_window(&ui);
+            #[cfg(target_os = "linux")]
+            {
+                use slint::ComponentHandle;
+                ui.window().set_minimized(!ui.window().is_minimized());
+            }
         }
     }) {
         eprintln!("[bili-music] 无法投递平台事件: {err}");

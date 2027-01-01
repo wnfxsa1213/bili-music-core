@@ -114,17 +114,10 @@ fn configure_connection(conn: &Connection, file_backed: bool) -> Result<(), Stor
     Ok(())
 }
 
-/// Windows 用户数据目录下的默认数据库路径：`%LOCALAPPDATA%\bili-music-core\library.db`。
-/// 环境变量缺失时返回错误，绝不回退到安装目录。
+/// 用户数据目录下的音乐库。无法确定目录时不回退到安装位置。
 pub fn default_database_path() -> Result<PathBuf, StorageError> {
-    match std::env::var_os("LOCALAPPDATA") {
-        Some(dir) if !dir.is_empty() => {
-            Ok(PathBuf::from(dir).join("bili-music-core").join("library.db"))
-        }
-        _ => Err(StorageError::InvalidInput(
-            "LOCALAPPDATA 环境变量未设置，无法确定用户数据目录".to_string(),
-        )),
-    }
+    let root = crate::app_dirs::data_dir().map_err(StorageError::InvalidInput)?;
+    Ok(root.join("library.db"))
 }
 
 /// 最新迁移版本号，供文档与测试核对。
@@ -149,7 +142,7 @@ mod tests {
     }
 
     #[test]
-    fn default_path_uses_localappdata() {
+    fn default_path_uses_user_data_directory() {
         let path = default_database_path().unwrap();
         assert_eq!(path.file_name().unwrap(), "library.db");
         assert_eq!(

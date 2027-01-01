@@ -1,8 +1,10 @@
+import { Desktop } from "../desktop.slint";
 import { Theme } from "../theme.slint";
 
-// 无边框窗口的自绘标题条：左侧应用图标与应用名，右侧仅保留关闭按钮。
+// 无边框窗口的自绘标题条：左侧应用图标与应用名，Linux 版额外提供最小化按钮以便后台播放。
 export component TitleBar inherits Rectangle {
     in property <image> app-icon;
+    callback minimize-requested();
     callback close-requested();
 
     property <length> close-width: 46px;
@@ -22,7 +24,7 @@ export component TitleBar inherits Rectangle {
             width: parent.width;
             height: parent.height;
             padding-left: 12px;
-            padding-right: root.close-width;
+            padding-right: Desktop.linux ? root.close-width * 2 : root.close-width;
             spacing: 8px;
             cross-axis-alignment: center;
 
@@ -42,6 +44,26 @@ export component TitleBar inherits Rectangle {
                 vertical-alignment: center;
                 horizontal-stretch: 1;
             }
+        }
+    }
+
+    if Desktop.linux : Rectangle {
+        x: parent.width - 2 * root.close-width;
+        width: root.close-width;
+        height: parent.height;
+        background: minimize-touch.has-hover ? Theme.bg-row-hover : transparent;
+        accessible-role: button;
+        accessible-label: "最小化";
+        accessible-action-default => { root.minimize-requested(); }
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: parent.height / 2;
+            width: 12px;
+            height: 1px;
+            background: Theme.text-secondary;
+        }
+        minimize-touch := TouchArea {
+            clicked => { root.minimize-requested(); }
         }
     }
 

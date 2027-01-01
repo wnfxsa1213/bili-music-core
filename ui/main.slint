@@ -1,6 +1,7 @@
 import { Theme } from "theme.slint";
 // 重新导出以便 Rust 侧通过 ui.global::<Theme>() 动态切换深浅色
 export { Theme } from "theme.slint";
+export { Desktop } from "desktop.slint";
 import { SongItem, PlaylistItem, QueueItem, SelectableSong, SearchResultItem } from "types.slint";
 import { AppShell } from "components/app_shell.slint";
 import { TitleBar } from "components/title_bar.slint";
@@ -129,12 +130,19 @@ export component MainWindow inherits Window {
     callback cache-clear-request();
     callback cache-consent-accept();
     callback cache-consent-decline();
+    callback minimize-app();
     callback quit-app();
 
     Rectangle {
         x: 0; y: 0; width: root.width; height: root.height; background: Theme.bg-app;
 
-        title-bar := TitleBar { x: 0; y: 0; width: parent.width; app-icon: root.app-icon; close-requested => { root.close(); } }
+        title-bar := TitleBar {
+            x: 0; y: 0;
+            width: parent.width;
+            app-icon: root.app-icon;
+            minimize-requested => { root.minimize-app(); }
+            close-requested => { root.close(); }
+        }
 
         AppShell {
             x: 0; y: title-bar.height; width: parent.width; height: parent.height - title-bar.height;

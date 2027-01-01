@@ -27,6 +27,8 @@ pub(crate) use chrome::find_main_window;
 pub use theme::system_uses_light_theme;
 #[cfg(windows)]
 pub use win::PlatformIntegration;
+#[cfg(not(windows))]
+pub use stub::PlatformIntegration;
 
 #[cfg(not(windows))]
 pub fn init_app_identity() {}

@@ -1,3 +1,4 @@
+import { Desktop } from "../desktop.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { PlaylistItem } from "../types.slint";
@@ -142,7 +143,7 @@ export component Sidebar inherits Rectangle {
             background: Theme.border;
         }
         Text {
-            text: "关闭窗口后继续在系统托盘运行";
+            text: Desktop.linux ? "最小化继续播放，关闭即退出" : "关闭窗口后继续在系统托盘运行";
             color: Theme.text-muted;
             font-size: 14px;
             wrap: word-wrap;

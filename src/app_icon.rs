@@ -1,13 +1,18 @@
+#[cfg(windows)]
 use std::path::PathBuf;
+#[cfg(windows)]
 use std::sync::OnceLock;
 
 #[cfg(windows)]
 use std::os::windows::ffi::OsStrExt;
 
 const WINDOW_ICON_SIZE: u32 = 64;
+#[cfg(not(target_os = "linux"))]
 const TRAY_ICON_SIZE: u32 = 32;
 const WINDOW_ICON_RGBA: &[u8] = include_bytes!("../assets/icon-64.rgba");
+#[cfg(not(target_os = "linux"))]
 const TRAY_ICON_RGBA: &[u8] = include_bytes!("../assets/icon-32.rgba");
+#[cfg(windows)]
 const SHORTCUT_ICON_ICO: &[u8] = include_bytes!("../assets/icon.ico");
 const REWARD_CODE_PNG: &[u8] = include_bytes!("../assets/reward-code.png");
 const REWARD_IMAGE_SIZE: u32 = 256;
@@ -49,6 +54,7 @@ fn reward_image_from_png(bytes: &[u8]) -> Result<slint::Image, String> {
     Ok(slint::Image::from_rgba8(buffer))
 }
 
+#[cfg(not(target_os = "linux"))]
 pub fn tray_icon() -> Result<tray_icon::Icon, String> {
     tray_icon::Icon::from_rgba(
         TRAY_ICON_RGBA.to_vec(),
@@ -59,12 +65,14 @@ pub fn tray_icon() -> Result<tray_icon::Icon, String> {
 }
 
 /// 将多尺寸 ICO 写入本地应用数据目录，供开始菜单快捷方式引用。
+#[cfg(windows)]
 pub fn write_shortcut_icon() -> Result<PathBuf, String> {
     SHORTCUT_ICON_PATH
         .get_or_init(write_shortcut_icon_once)
         .clone()
 }
 
+#[cfg(windows)]
 fn write_shortcut_icon_once() -> Result<PathBuf, String> {
     let base = std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
@@ -82,6 +90,7 @@ fn write_shortcut_icon_once() -> Result<PathBuf, String> {
     Ok(path)
 }
 
+#[cfg(windows)]
 static SHORTCUT_ICON_PATH: OnceLock<Result<PathBuf, String>> = OnceLock::new();
 
 /// Slint 只设置小图标；额外为主窗口设置大图标，供任务栏与 Alt+Tab 使用。

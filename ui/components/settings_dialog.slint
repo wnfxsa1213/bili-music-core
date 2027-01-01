@@ -1,3 +1,4 @@
+import { Desktop } from "../desktop.slint";
 import { Theme } from "../theme.slint";
 import { FlatButton } from "controls.slint";
 import { HotkeyRow } from "hotkey_row.slint";
@@ -82,7 +83,19 @@ export component SettingsDialog inherits Rectangle {
                             horizontal-stretch: 1;
                             spacing: 8px;
 
-                            HorizontalLayout {
+                            if Desktop.linux : Text {
+                                text: "后台播放";
+                                color: Theme.text-primary;
+                                font-size: 16px;
+                                font-weight: 600;
+                            }
+                            if Desktop.linux : Text {
+                                text: "点击标题栏的最小化按钮可继续播放。关闭主窗口会保存播放进度并退出。";
+                                color: Theme.text-secondary;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
+                            if !Desktop.linux : HorizontalLayout {
                                 spacing: 8px;
                                 cross-axis-alignment: center;
                                 Text {
@@ -124,14 +137,20 @@ export component SettingsDialog inherits Rectangle {
                                 background: Theme.border;
                             }
 
-                            Text {
+                            if Desktop.linux : Text {
+                                text: "Linux 试用版暂不支持系统托盘、全局快捷键和自动更新。";
+                                color: Theme.text-muted;
+                                font-size: 14px;
+                                wrap: word-wrap;
+                            }
+                            if !Desktop.linux : Text {
                                 text: "全局快捷键（固定 Ctrl+Alt 修饰键）";
                                 color: Theme.text-secondary;
                                 font-size: 14px;
                                 font-weight: 600;
                             }
 
-                            if (root.capturing == 0) : VerticalLayout {
+                            if (!Desktop.linux && root.capturing == 0) : VerticalLayout {
                                 spacing: 8px;
                                 HotkeyRow {
                                     action-label: "播放 / 暂停";
@@ -167,7 +186,7 @@ export component SettingsDialog inherits Rectangle {
                                 }
                             }
 
-                            if (root.capturing > 0) : HotkeyCapture {
+                            if (!Desktop.linux && root.capturing > 0) : HotkeyCapture {
                                 capture-title: root.capture-title;
                                 hotkey-input <=> root.hotkey-input;
                                 cancel-capture => {
@@ -242,7 +261,7 @@ export component SettingsDialog inherits Rectangle {
                     HorizontalLayout {
                         alignment: end;
                         spacing: 8px;
-                        FlatButton {
+                        if !Desktop.linux : FlatButton {
                             label: "恢复默认热键";
                             min-width: 96px;
                             clicked => {

@@ -22,20 +22,10 @@ impl CoverStore {
         }
     }
 
-    /// `%LOCALAPPDATA%\bili-music-core\covers`；环境变量缺失时报错，不回退安装目录。
+    /// 使用平台的用户缓存目录。
     pub fn open_default() -> Result<Self, CoverError> {
-        let base = match std::env::var_os("LOCALAPPDATA") {
-            Some(dir) if !dir.is_empty() => PathBuf::from(dir),
-            _ => {
-                return Err(CoverError::InvalidUrl(
-                    "LOCALAPPDATA 环境变量未设置，无法确定封面缓存目录".to_string(),
-                ));
-            }
-        };
-        let store = Self::new(
-            base.join("bili-music-core").join("covers"),
-            DEFAULT_COVER_LIMIT_BYTES,
-        );
+        let base = crate::app_dirs::cache_dir().map_err(CoverError::Io)?;
+        let store = Self::new(base.join("covers"), DEFAULT_COVER_LIMIT_BYTES);
         store.ensure_dir()?;
         Ok(store)
     }

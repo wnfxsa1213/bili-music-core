@@ -45,6 +45,19 @@
 - [隐私声明](PRIVACY.md)：本软件会访问什么、在本地保存什么、不会做什么
 - [第三方组件声明](THIRD-PARTY.md)：依赖清单与许可证兼容性说明
 - [授权协议](LICENSE)：GPL-3.0
+## Linux 试用
+
+在 Ubuntu 24.04 x86_64 上可使用 Rust stable 从源码构建。需要桌面会话、中文字体和可用的 ALSA 输出设备。Ubuntu 上可用以下命令准备构建依赖并运行。
+
+```bash
+sudo apt install build-essential pkg-config libasound2-dev libssl-dev libfontconfig1-dev fonts-noto-cjk
+cargo +stable run --release --locked --bin bili-music-core
+```
+
+- 点击标题栏的最小化按钮可在后台播放。关闭窗口会保存进度并退出。
+- 音乐库存放在 `$XDG_DATA_HOME/bili-music-core/library.db`，默认使用 `~/.local/share/bili-music-core/library.db`。
+- 音频和封面缓存位于 `$XDG_CACHE_HOME/bili-music-core/`，默认使用 `~/.cache/bili-music-core/`。
+- Linux 版暂未接入托盘、系统媒体键、全局快捷键、系统主题同步和自动更新。上文性能数据来自 Windows。
 
 ## 致谢
 

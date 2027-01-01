@@ -1,6 +1,6 @@
 //! 静默暂存与失败退避：下载校验通过后写暂存标记，退出程序时交给替换脚本（下次启动生效）。
 //!
-//! 更新目录为 `%LOCALAPPDATA%\bili-music-core\update`：
+//! Windows 在 `%LOCALAPPDATA%\bili-music-core\update` 中保存以下文件：
 //! - `bili-music-core-update-<版本>.exe`：已校验的更新包；
 //! - `pending-update.txt`：版本与已校验的 SHA-256；
 //! - `update-failed.txt`：失败过的版本，避免每次启动重复下载。
@@ -32,12 +32,10 @@ pub struct LaunchPlan {
     pub exe: PathBuf,
 }
 
-/// 生产更新目录：`%LOCALAPPDATA%\bili-music-core\update`。
+/// 暂存包属于可清理缓存。Linux 桌面端不启动 Windows 更新流程。
 pub fn update_dir() -> Result<PathBuf, UpdateError> {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .filter(|value| !value.is_empty())
-        .ok_or_else(|| UpdateError::Staging("LOCALAPPDATA 环境变量未设置".to_string()))?;
-    Ok(PathBuf::from(base).join("bili-music-core").join("update"))
+    let base = crate::app_dirs::cache_dir().map_err(UpdateError::Staging)?;
+    Ok(base.join("update"))
 }
 
 fn canonical_version(text: &str) -> String {

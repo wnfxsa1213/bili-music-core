@@ -1,4 +1,5 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub enum MediaButton {
     Play,
     Pause,
@@ -168,6 +169,7 @@ pub fn is_supported_vk(vk: u32) -> bool {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub enum PlatformEvent {
     MediaButton(MediaButton),
     GlobalHotKey(GlobalHotKey),
@@ -187,6 +189,7 @@ pub enum PlatformPlaybackState {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+#[cfg(windows)]
 pub(crate) enum PlatformCommand {
     NowPlaying {
         title: String,

@@ -36,7 +36,7 @@ impl CacheRuntime {
         }
     }
 
-    /// 生产环境：独立连接打开默认数据库与 `%LOCALAPPDATA%\bili-music-core\audio_cache`。
+    /// 独立连接默认数据库，并打开本地音频缓存。
     pub fn open_default() -> Result<Arc<Self>, CacheError> {
         let path = crate::storage::default_database_path()?;
         let db = Arc::new(Database::open(path)?);

@@ -1,3 +1,4 @@
+mod app_dirs;
 pub mod audio_core;
 pub mod bilibili;
 pub mod cache;

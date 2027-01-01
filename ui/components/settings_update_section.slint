@@ -1,3 +1,4 @@
+import { Desktop } from "../desktop.slint";
 import { Theme } from "../theme.slint";
 import { FlatButton } from "controls.slint";
 
@@ -41,18 +42,18 @@ export component SettingsUpdateSection inherits VerticalLayout {
         }
     }
 
-    Rectangle {
+    if !Desktop.linux : Rectangle {
         height: 1px;
         background: Theme.border;
     }
 
-    Text {
+    if !Desktop.linux : Text {
         text: "更新方式";
         color: Theme.text-secondary;
         font-size: 14px;
         font-weight: 600;
     }
-    HorizontalLayout {
+    if !Desktop.linux : HorizontalLayout {
         spacing: 8px;
         cross-axis-alignment: center;
         FlatButton {
@@ -83,7 +84,7 @@ export component SettingsUpdateSection inherits VerticalLayout {
             }
         }
     }
-    Text {
+    if !Desktop.linux : Text {
         text: root.status-text;
         color: Theme.text-muted;
         font-size: 14px;
@@ -92,7 +93,7 @@ export component SettingsUpdateSection inherits VerticalLayout {
         max-height: 54px;
         vertical-alignment: top;
     }
-    HorizontalLayout {
+    if !Desktop.linux : HorizontalLayout {
         alignment: end;
         FlatButton {
             label: root.check-label;

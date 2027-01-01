@@ -53,6 +53,9 @@ impl UiController {
 
     /// 退出前交接已暂存的静默更新（仅静默模式下启动替换脚本）。
     pub(crate) fn launch_staged_before_quit(&self) {
+        if !cfg!(windows) {
+            return;
+        }
         let silent = self.with_state(|state| {
             state.update_mode == bili_music_core::update::UpdateMode::Silent
         });

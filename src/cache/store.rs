@@ -17,17 +17,10 @@ impl CacheStore {
         Self { root: root.into() }
     }
 
-    /// `%LOCALAPPDATA%\bili-music-core\audio_cache`；环境变量缺失时报错，不回退安装目录。
+    /// 使用平台的用户缓存目录。
     pub fn open_default() -> Result<Self, CacheError> {
-        let base = match std::env::var_os("LOCALAPPDATA") {
-            Some(dir) if !dir.is_empty() => PathBuf::from(dir),
-            _ => {
-                return Err(CacheError::InvalidKey(
-                    "LOCALAPPDATA 环境变量未设置，无法确定缓存目录".to_string(),
-                ));
-            }
-        };
-        let store = Self::new(base.join("bili-music-core").join("audio_cache"));
+        let base = crate::app_dirs::cache_dir().map_err(CacheError::Io)?;
+        let store = Self::new(base.join("audio_cache"));
         store.ensure_dir()?;
         Ok(store)
     }

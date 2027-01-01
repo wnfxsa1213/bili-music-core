@@ -34,7 +34,9 @@ impl UiController {
         self.set_exit_on_close(!startup_prefs.close_to_tray);
         self.with_state(|state| state.apply_preferences(&startup_prefs));
         // 清理上次退出替换留下的命令脚本（只删残留脚本，不执行任何东西）。
-        if let Ok(dir) = bili_music_core::update::update_dir() {
+        if cfg!(windows)
+            && let Ok(dir) = bili_music_core::update::update_dir()
+        {
             bili_music_core::update::cleanup_replacer_scripts(&dir);
         }
         let cover_sender = start_cover_worker(
@@ -53,7 +55,9 @@ impl UiController {
         let cache_sender = cache_runtime
             .as_ref()
             .and_then(|runtime| self.start_cache(Arc::clone(runtime)));
-        self.start_update_worker();
+        if cfg!(windows) {
+            self.start_update_worker();
+        }
         let Some(library_sender) = self.start_library_worker(cover_sender.clone(), cache_sender)
         else {
             return;
