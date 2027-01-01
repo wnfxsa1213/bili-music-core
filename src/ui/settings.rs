@@ -18,7 +18,7 @@ impl AppState {
         self.settings_open = true;
         self.hotkey_capturing = 0;
         self.hotkey_input.clear();
-        self.settings_error.clear();
+        self.settings_error.clone_from(&self.hotkey_error);
     }
 
     pub(crate) fn close_settings(&mut self) {
@@ -92,16 +92,18 @@ impl AppState {
 
     pub(crate) fn handle_hotkeys_updated(&mut self, failed: Vec<GlobalHotKey>) {
         if failed.is_empty() {
+            self.hotkey_error.clear();
             if self.settings_error.starts_with("以下热键注册失败") {
                 self.settings_error.clear();
             }
             return;
         }
         let names: Vec<&str> = failed.iter().map(|action| action_label(*action)).collect();
-        self.settings_error = format!(
-            "以下热键注册失败（可能被其他程序占用）：{}",
+        self.hotkey_error = format!(
+            "以下热键注册失败（请检查桌面支持、授权或占用）：{}",
             names.join("、")
         );
+        self.settings_error.clone_from(&self.hotkey_error);
     }
 
     pub(crate) fn hotkey_capture_title(&self) -> String {

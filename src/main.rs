@@ -38,8 +38,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let close_controller = Rc::clone(&controller);
     let close_exit_flag = Arc::clone(&exit_on_close);
+    let weak = ui.as_weak();
     ui.window().on_close_requested(move || {
-        if cfg!(target_os = "linux") || close_exit_flag.load(Ordering::Relaxed) {
+        let tray_available = !cfg!(target_os = "linux") || weak.upgrade()
+            .is_some_and(|ui| ui.global::<Desktop>().get_tray_available());
+        if !tray_available || close_exit_flag.load(Ordering::Relaxed) {
             close_controller.persist_session_before_quit();
             close_controller.launch_staged_before_quit();
             slint::quit_event_loop().ok();
@@ -55,7 +58,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     slint::Timer::single_shot(Duration::from_millis(0), move || {
         starter.start();
     });
-    if cfg!(windows) {
+    if cfg!(any(windows, target_os = "linux")) {
         let update_starter = Rc::clone(&controller);
         slint::Timer::single_shot(Duration::from_secs(3), move || {
             update_starter.startup_update_check();

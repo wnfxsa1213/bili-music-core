@@ -58,3 +58,13 @@ embed-resource = "3.0.11"
 [dev-dependencies]
 # 仅开发工具（examples/update-keygen）使用：生成更新密钥
 rand_core = { version = "0.6.4", features = ["getrandom"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = "0.3.3"
+zbus = { version = "5.19.1", default-features = false, features = ["tokio"] }
+x11rb = "0.13.2"
+futures-lite = "2.7"
+url = "2"
+tempfile = "3"
+tokio = { version = "1.55.1", features = ["net"] }
+ashpd = { version = "=0.13.13", default-features = false, features = ["tokio", "settings", "global_shortcuts"] }

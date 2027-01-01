@@ -224,13 +224,18 @@ fn non_github_url_is_untouched() {
 
 /// 端到端：发布脚本生成的 `dist/latest.json` 必须能用内置公钥验签。
 #[test]
-#[ignore = "需要先生成 dist/latest.json"]
+#[ignore = "需要先生成当前平台的发布清单"]
 fn verifies_release_manifest() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("dist/latest.json");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(if cfg!(target_os = "linux") { "dist/latest-linux-x86_64.json" } else { "dist/latest.json" });
     let text = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("读不到 {}：{e}", path.display()));
     let manifest: Manifest = serde_json::from_str(&text).expect("清单应为合法 JSON");
-    manifest
-        .verify()
-        .unwrap_or_else(|e| panic!("清单未通过内置公钥验签：{e}"));
+    manifest.verify().unwrap_or_else(|e| panic!("清单未通过内置公钥验签：{e}"));
+    #[cfg(target_os = "linux")]
+    {
+        assert_eq!(manifest.version, env!("CARGO_PKG_VERSION"));
+        let file = path.with_file_name("bili-music-core-linux-x86_64");
+        assert!(manifest.matches_sha256(&file_sha256(&file).unwrap()));
+        assert_eq!(manifest.url, format!("https://github.com/wnfxsa1213/bili-music-core/releases/download/linux-v{}/bili-music-core-linux-x86_64",manifest.version));
+    }
 }

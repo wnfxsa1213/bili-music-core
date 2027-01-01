@@ -96,3 +96,15 @@ fn open_and_close_settings_resets_capture_state() {
     assert_eq!(harness.state.hotkey_capturing, 0);
     assert!(harness.state.settings_error.is_empty());
 }
+
+#[test]
+fn background_hotkey_errors_survive_opening_settings() {
+    let mut harness = Harness::in_memory();
+    harness.state.handle_hotkeys_updated(vec![GlobalHotKey::Previous]);
+    harness.state.open_settings();
+    assert!(harness.state.settings_error.contains("上一首"));
+    harness.state.handle_hotkeys_updated(vec![]);
+    harness.state.close_settings();
+    harness.state.open_settings();
+    assert!(harness.state.settings_error.is_empty());
+}

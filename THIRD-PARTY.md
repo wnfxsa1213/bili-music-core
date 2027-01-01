@@ -1,6 +1,6 @@
 # 第三方组件声明
 
-BiliMusic（即 bili-music-core）使用 Rust 生态的开源组件构建。本文件列出直接依赖及其许可证，并说明与本项目 GPL-3.0 授权的兼容关系。完整依赖树（含间接依赖，共约 670 个包）可用 `cargo metadata --format-version 1` 复现，也可从 [Cargo.lock](../Cargo.lock) 逐项对应到具体版本。
+BiliMusic（即 bili-music-core）使用 Rust 生态的开源组件构建。本文件列出直接依赖及其许可证，并说明与本项目 GPL-3.0 授权的兼容关系。完整依赖树（含间接依赖，共约 670 个包）可用 `cargo metadata --format-version 1` 复现，也可从 [Cargo.lock](Cargo.lock) 逐项对应到具体版本。
 
 ## 直接依赖
 
@@ -12,6 +12,13 @@ BiliMusic（即 bili-music-core）使用 Rust 生态的开源组件构建。本�
 | [rusqlite](https://github.com/rusqlite/rusqlite) | 0.44.0 | MIT | SQLite 绑定（音乐库存储） |
 | [reqwest](https://github.com/seanmonstar/reqwest) | 0.13.5 | MIT OR Apache-2.0 | HTTP 客户端 |
 | [tokio](https://github.com/tokio-rs/tokio) | 1.55.1 | MIT | 异步运行时 |
+| [ksni](https://crates.io/crates/ksni) | 0.3.9 | Unlicense | Linux 系统托盘 |
+| [zbus](https://crates.io/crates/zbus) | 5.19.1 | MIT | Linux D-Bus 与 MPRIS |
+| [ashpd](https://crates.io/crates/ashpd) | 0.13.13 | MIT | XDG Portal 配色及快捷键 |
+| [x11rb](https://crates.io/crates/x11rb) | 0.13.2 | MIT OR Apache-2.0 | X11 快捷键 |
+| [url](https://crates.io/crates/url) | 2.5.9 | MIT OR Apache-2.0 | 本地封面地址 |
+| [futures-lite](https://crates.io/crates/futures-lite) | 2.7.0 | Apache-2.0 OR MIT | 异步事件流 |
+| [tempfile](https://crates.io/crates/tempfile) | 3.27.0 | MIT OR Apache-2.0 | Linux 临时文件和原子安装 |
 | [tray-icon](https://github.com/tauri-apps/tray-icon) | 0.29.0 | MIT OR Apache-2.0 | 系统托盘图标 |
 | [hound](https://github.com/ruuda/hound) | 3.5.1 | Apache-2.0 | WAV 写入 |
 | [serde](https://github.com/serde-rs/serde) | 1.0.230 | MIT OR Apache-2.0 | 序列化 |
@@ -55,7 +62,7 @@ BiliMusic（即 bili-music-core）使用 Rust 生态的开源组件构建。本�
 
 ## 平台相关的间接依赖
 
-依赖树中包含大量 Linux（Wayland / X11 / GTK）与 macOS 平台的条件依赖，它们来自 slint 与 cpal 的跨平台支持，**在 Windows 构建中不参与编译、不进入最终二进制**。列出它们是为了完整，不是本软件的组成部分。
+依赖树中包含大量 Linux（Wayland / X11 / GTK）与 macOS 平台的条件依赖，它们来自 slint 与 cpal 的跨平台支持，**在 Windows 构建中不参与编译、不进入最终二进制**。Linux 版会编译其中适用于当前目标的依赖，桌面托盘使用 ksni。
 
 ## 字体与图标
 

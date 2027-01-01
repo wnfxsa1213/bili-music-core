@@ -12,9 +12,9 @@ use crate::ui::render;
 use crate::ui::state::AppState;
 use bili_music_core::playback::{PlaybackCommand, PlaybackStatus};
 
-/// 共享的平台集成槽位：UiController 持有用于退出释放，播放事件分发闭包读取用于 SMTC 同步。
+/// 共享的平台集成槽位：UiController 持有用于退出释放，播放事件分发闭包读取用于 系统媒体控制器 同步。
 pub(crate) type PlatformSlot = Arc<Mutex<Option<Arc<PlatformIntegration>>>>;
-/// 平台线程回调用到播放命令发送器；mpsc Sender 非 Sync，用 Mutex 包裹以便跨线程共享。
+/// 平台事件与界面共用播放控制器。
 pub(crate) type PlaybackSenderSlot = Arc<Mutex<Option<Sender<PlaybackCommand>>>>;
 
 impl AppState {
@@ -32,7 +32,7 @@ impl AppState {
         (f64::from(self.progress.clamp(0.0, 1.0)) * duration).clamp(0.0, duration)
     }
 
-    /// 供 SMTC 同步的当前曲目信息、播放状态与本地封面缩略图路径。
+    /// 供 系统媒体控制器 同步的当前曲目信息、播放状态与本地封面缩略图路径。
     pub(crate) fn platform_now_playing(
         &self,
     ) -> (
@@ -62,6 +62,14 @@ impl AppState {
     /// 处理平台事件（媒体键/休眠恢复），返回需要发送给播放控制器的命令。
     pub(crate) fn handle_platform_event(&mut self, event: PlatformEvent) -> Vec<PlaybackCommand> {
         match event {
+            #[cfg(target_os = "linux")]
+            PlatformEvent::Stop => vec![PlaybackCommand::Stop],
+            #[cfg(target_os = "linux")]
+            PlatformEvent::Raise
+            | PlatformEvent::Quit
+            | PlatformEvent::TrayAvailable(_)
+            | PlatformEvent::Seek(..)
+            | PlatformEvent::Volume(_) => Vec::new(),
             PlatformEvent::MediaButton(button) => match button {
                 MediaButton::Play => {
                     // 用户显式播放优先于休眠恢复，丢弃待恢复位置。
@@ -116,7 +124,7 @@ impl AppState {
     }
 }
 
-/// 播放事件更新 AppState 后同步 SMTC：进度事件只更新时间线，其余事件更新曲目与播放状态。
+/// 播放事件更新 AppState 后同步 系统媒体控制器：进度事件只更新时间线，其余事件更新曲目与播放状态。
 pub(crate) fn sync_platform(
     slot: &PlatformSlot,
     state: &Mutex<AppState>,
@@ -133,10 +141,18 @@ pub(crate) fn sync_platform(
         platform.update_progress(position_secs, duration_secs);
         return;
     }
-    let (title, artist, playback_state, cover) = {
-        let state = lock_state(state);
-        state.platform_now_playing()
-    };
+    let state = lock_state(state);
+    let (title, artist, playback_state, cover) = state.platform_now_playing();
+    #[cfg(target_os = "linux")]
+    platform.update_now_playing(
+        state.playback_current_song_id(),
+        &title,
+        &artist,
+        playback_state,
+        cover.as_deref(),
+        state.volume,
+    );
+    #[cfg(not(target_os = "linux"))]
     platform.update_now_playing(&title, &artist, playback_state, cover.as_deref());
 }
 
@@ -151,6 +167,42 @@ pub(crate) fn dispatch_platform_event(
         let Some(ui) = ui.upgrade() else {
             return;
         };
+        #[cfg(target_os = "linux")]
+        {
+            use slint::ComponentHandle;
+            let desktop = ui.global::<crate::Desktop>();
+            let show = || {
+                let _ = ui.show();
+                ui.window().set_minimized(false);
+            };
+            match event {
+                PlatformEvent::Quit => return ui.invoke_quit_app(),
+                PlatformEvent::Raise => return show(),
+                PlatformEvent::TrayAvailable(available) => {
+                    desktop.set_tray_available(available);
+                    if !available && !ui.window().is_visible() {
+                        show();
+                    }
+                    return;
+                }
+                PlatformEvent::Seek(pos, duration) => {
+                    return ui.invoke_seek(pos as f32 / duration as f32);
+                }
+                PlatformEvent::Volume(value) => return ui.invoke_set_volume(value),
+                PlatformEvent::GlobalHotKey(GlobalHotKey::ToggleWindow) => {
+                    if !ui.window().is_visible() || ui.window().is_minimized() {
+                        show();
+                    } else if desktop.get_tray_available() {
+                        let _ = ui.hide();
+                    } else {
+                        ui.window().set_minimized(true);
+                    }
+                    return;
+                }
+                _ => {}
+            }
+        }
+        #[cfg(not(target_os = "linux"))]
         let toggle_window = matches!(
             event,
             PlatformEvent::GlobalHotKey(GlobalHotKey::ToggleWindow)
@@ -171,14 +223,9 @@ pub(crate) fn dispatch_platform_event(
             render::snapshot(&state)
         };
         snapshot.apply(&ui);
+        #[cfg(not(target_os = "linux"))]
         if toggle_window {
-            #[cfg(not(target_os = "linux"))]
             crate::tray::toggle_main_window(&ui);
-            #[cfg(target_os = "linux")]
-            {
-                use slint::ComponentHandle;
-                ui.window().set_minimized(!ui.window().is_minimized());
-            }
         }
     }) {
         eprintln!("[bili-music] 无法投递平台事件: {err}");

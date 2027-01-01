@@ -51,9 +51,9 @@ impl UiController {
         }
     }
 
-    /// 退出前交接已暂存的静默更新（仅静默模式下启动替换脚本）。
+    /// 退出前交接已暂存的静默更新（静默模式下由各平台执行安装）。
     pub(crate) fn launch_staged_before_quit(&self) {
-        if !cfg!(windows) {
+        if !cfg!(any(windows, target_os = "linux")) {
             return;
         }
         let silent = self.with_state(|state| {
@@ -85,6 +85,10 @@ impl UiController {
     }
 
     pub(crate) fn apply_playback_command(&self, ui: &MainWindow, command: Option<PlaybackCommand>) {
+        #[cfg(target_os = "linux")]
+        if matches!(command, Some(PlaybackCommand::SetVolume(_))) {
+            crate::ui::platform::sync_platform(&self.platform_slot, &self.state, None);
+        }
         if let Some(command) = command
             && let Some(playback) = self.playback.borrow().as_ref()
         {

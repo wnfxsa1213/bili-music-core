@@ -3,7 +3,7 @@
 //! 用法：
 //! `cargo run --example update-sign -- --version 0.2.0 --sha256 <exe 的 sha256>`
 //!
-//! 私钥默认读 `%USERPROFILE%\.bili-music-core\update.key`，可用 `--key <路径>` 指定。
+//! Linux 默认使用 ~/.bili-music-core/linux-update.key，Windows 默认读 `%USERPROFILE%\.bili-music-core\update.key`，可用 `--key <路径>` 指定。
 //! 输出即清单的 `signature` 字段，签名载荷与客户端 `Manifest::payload()` 一致。
 
 use std::path::PathBuf;
@@ -49,11 +49,19 @@ fn main() {
     }
 
     let key_path = key_arg.unwrap_or_else(|| {
-        std::env::var("USERPROFILE")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| PathBuf::from("."))
-            .join(".bili-music-core")
-            .join("update.key")
+        std::env::var(if cfg!(target_os = "linux") {
+            "HOME"
+        } else {
+            "USERPROFILE"
+        })
+        .map(PathBuf::from)
+        .expect("缺少用户主目录")
+        .join(".bili-music-core")
+        .join(if cfg!(target_os = "linux") {
+            "linux-update.key"
+        } else {
+            "update.key"
+        })
     });
     let Ok(secret_hex) = std::fs::read_to_string(&key_path) else {
         eprintln!("读不到私钥：{}（先跑 update-keygen）", key_path.display());

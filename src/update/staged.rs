@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
+#[cfg(not(target_os = "linux"))]
 use super::install;
 use super::{UpdateError, Version, encode_hex, is_sha256_hex};
 
@@ -32,7 +33,7 @@ pub struct LaunchPlan {
     pub exe: PathBuf,
 }
 
-/// 暂存包属于可清理缓存。Linux 桌面端不启动 Windows 更新流程。
+/// 暂存包属于可清理缓存。Linux 使用独立的已签名清单。
 pub fn update_dir() -> Result<PathBuf, UpdateError> {
     let base = crate::app_dirs::cache_dir().map_err(UpdateError::Staging)?;
     Ok(base.join("update"))
@@ -259,6 +260,7 @@ pub(super) fn cleanup_replacer_scripts_older_than(dir: &Path, min_age: std::time
 ///
 /// 替换脚本只覆盖 exe、不自动重启；启动成功后清除暂存标记并记录该版本，
 /// 避免替换失败旧版再次启动后重复循环；启动失败则记录失败并清理残包。
+#[cfg(not(target_os = "linux"))]
 pub fn launch_if_ready(dir: &Path) -> bool {
     let Some(plan) = take_verified_staged(dir) else {
         return false;

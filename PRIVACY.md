@@ -32,16 +32,24 @@ BiliMusic（即 bili-music-core，以下简称「本软件」）是一个在 Win
 
 ### 2. 检查更新
 
-启动时会向 GitHub 请求版本清单，判断是否有新版本：
+Linux 独立版按设置在启动后或手动检查时访问 GitHub 的 wnfxsa1213/bili-music-core Releases 及其资源下载域名。默认静默更新，只在发现可用新版本时下载程序。选择“仅提示”可停止自动下载，选择“不自动检查”可关闭检查。请求不包含音乐库或播放历史。GitHub 会收到网络请求的 IP 地址等常规信息。
+
+Windows 版使用以下地址检查更新。
 
 - `github.com`（`bd-dxg/bili-music-core` 仓库的 releases）
 - `gh-proxy.org`、`cdn.gh-proxy.org`、`v4.gh-proxy.org`（GitHub 加速镜像，供国内网络使用）
 
 请求内容只有「取某个固定文件」，不携带任何本机信息。发现新版本后，安装包同样从上述地址下载。
 
+### 3. Linux 桌面会话
+
+本地会话总线上的 MPRIS 客户端可读取曲名、作者、播放状态、进度、音量和本地封面地址，并可控制播放和窗口。桌面或锁屏可能展示这些信息。应用还会注册托盘与全局快捷键，读取桌面配色偏好。Wayland 快捷键由桌面 Portal 授权管理。这些桌面功能本身不向网络上传上述内容。
+
 ## 本软件在本地保存什么
 
-全部位于 `%LOCALAPPDATA%\bili-music-core\`，只存在你自己的电脑上：
+Linux 音乐库默认位于 ~/.local/share/bili-music-core/，缓存和已签名的待安装更新位于 ~/.cache/bili-music-core/。可分别通过 XDG_DATA_HOME、XDG_CACHE_HOME 设置根目录。
+
+Windows 版数据位于 `%LOCALAPPDATA%\bili-music-core\`，只存在你自己的电脑上：
 
 | 路径 | 内容 |
 | --- | --- |

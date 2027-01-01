@@ -55,7 +55,7 @@ impl UiController {
         let cache_sender = cache_runtime
             .as_ref()
             .and_then(|runtime| self.start_cache(Arc::clone(runtime)));
-        if cfg!(windows) {
+        if cfg!(any(windows, target_os = "linux")) {
             self.start_update_worker();
         }
         let Some(library_sender) = self.start_library_worker(cover_sender.clone(), cache_sender)
@@ -215,6 +215,8 @@ impl UiController {
                     .lock()
                     .unwrap_or_else(|poisoned| poisoned.into_inner());
                 *slot = Some(Arc::new(platform));
+                drop(slot);
+                crate::ui::platform::sync_platform(&self.platform_slot, &self.state, None);
             }
             Err(err) => {
                 eprintln!("[bili-music] 初始化平台集成失败，继续以无系统媒体控制运行: {err}")

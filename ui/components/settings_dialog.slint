@@ -83,19 +83,7 @@ export component SettingsDialog inherits Rectangle {
                             horizontal-stretch: 1;
                             spacing: 8px;
 
-                            if Desktop.linux : Text {
-                                text: "后台播放";
-                                color: Theme.text-primary;
-                                font-size: 16px;
-                                font-weight: 600;
-                            }
-                            if Desktop.linux : Text {
-                                text: "点击标题栏的最小化按钮可继续播放。关闭主窗口会保存播放进度并退出。";
-                                color: Theme.text-secondary;
-                                font-size: 14px;
-                                wrap: word-wrap;
-                            }
-                            if !Desktop.linux : HorizontalLayout {
+                            HorizontalLayout {
                                 spacing: 8px;
                                 cross-axis-alignment: center;
                                 Text {
@@ -109,7 +97,8 @@ export component SettingsDialog inherits Rectangle {
                                     label: "最小化到托盘";
                                     compact: true;
                                     min-width: 100px;
-                                    active: root.close-to-tray;
+                                    enabled: !Desktop.linux || Desktop.tray-available;
+                                    active: root.close-to-tray && (!Desktop.linux || Desktop.tray-available);
                                     clicked => {
                                         root.set-close-to-tray(true);
                                     }
@@ -118,7 +107,7 @@ export component SettingsDialog inherits Rectangle {
                                     label: "直接退出";
                                     compact: true;
                                     min-width: 78px;
-                                    active: !root.close-to-tray;
+                                    active: !root.close-to-tray || (Desktop.linux && !Desktop.tray-available);
                                     clicked => {
                                         root.set-close-to-tray(false);
                                     }
@@ -126,7 +115,7 @@ export component SettingsDialog inherits Rectangle {
                             }
 
                             Text {
-                                text: "音量与播放模式会自动保存，下次启动恢复上次播放位置（暂停状态）。";
+                                text: Desktop.linux && !Desktop.tray-available ? "未检测到系统托盘，关闭窗口将直接退出。可用最小化继续播放。" : "音量与播放模式会自动保存，下次启动恢复上次播放位置（暂停状态）。";
                                 color: Theme.text-muted;
                                 font-size: 14px;
                                 wrap: word-wrap;
@@ -137,20 +126,14 @@ export component SettingsDialog inherits Rectangle {
                                 background: Theme.border;
                             }
 
-                            if Desktop.linux : Text {
-                                text: "Linux 试用版暂不支持系统托盘、全局快捷键和自动更新。";
-                                color: Theme.text-muted;
-                                font-size: 14px;
-                                wrap: word-wrap;
-                            }
-                            if !Desktop.linux : Text {
+                            Text {
                                 text: "全局快捷键（固定 Ctrl+Alt 修饰键）";
                                 color: Theme.text-secondary;
                                 font-size: 14px;
                                 font-weight: 600;
                             }
 
-                            if (!Desktop.linux && root.capturing == 0) : VerticalLayout {
+                            if (root.capturing == 0) : VerticalLayout {
                                 spacing: 8px;
                                 HotkeyRow {
                                     action-label: "播放 / 暂停";
@@ -186,7 +169,7 @@ export component SettingsDialog inherits Rectangle {
                                 }
                             }
 
-                            if (!Desktop.linux && root.capturing > 0) : HotkeyCapture {
+                            if (root.capturing > 0) : HotkeyCapture {
                                 capture-title: root.capture-title;
                                 hotkey-input <=> root.hotkey-input;
                                 cancel-capture => {
@@ -261,7 +244,7 @@ export component SettingsDialog inherits Rectangle {
                     HorizontalLayout {
                         alignment: end;
                         spacing: 8px;
-                        if !Desktop.linux : FlatButton {
+                        FlatButton {
                             label: "恢复默认热键";
                             min-width: 96px;
                             clicked => {

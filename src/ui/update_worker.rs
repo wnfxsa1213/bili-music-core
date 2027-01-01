@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender};
 use std::thread::{self, JoinHandle};
 
-use bili_music_core::update::{self, UpdateCheck, UpdateMode, Version};
+use bili_music_core::update::{self, UpdateCheck, UpdateMode};
 
 use crate::ui::model::{UpdateCommand, UpdateEvent};
 
@@ -52,7 +52,10 @@ impl Drop for UpdateWorker {
             let _ = sender.send(UpdateCommand::Shutdown);
         }
         self.sender = None;
-        if let Some(join) = self.join.take() {
+        // 退出时无需等网络超时。只有完整验证后才会原子写入 Linux 更新清单。
+        if let Some(join) = self.join.take()
+            && (!cfg!(target_os = "linux") || join.is_finished())
+        {
             let _ = join.join();
         }
     }
@@ -62,9 +65,18 @@ fn run_check_default(mode: UpdateMode, on_event: &mut impl FnMut(UpdateEvent)) {
     run_check_with(
         mode,
         update::check_for_update,
-        |version, url, sha256, progress| {
+        |manifest, progress| {
             let dir = update::update_dir()?;
-            update::stage_update(&dir, version, url, sha256, progress)
+            #[cfg(target_os = "linux")]
+            {
+                update::stage_manifest(&dir, manifest, progress)
+            }
+            #[cfg(not(target_os = "linux"))]
+            {
+                let version = update::Version::parse(&manifest.version)
+                    .ok_or_else(|| update::UpdateError::InvalidVersion(manifest.version.clone()))?;
+                update::stage_update(&dir, &version, &manifest.url, &manifest.sha256, progress)
+            }
         },
         on_event,
     );
@@ -75,9 +87,7 @@ fn run_check_with(
     mode: UpdateMode,
     check: impl FnOnce() -> Result<UpdateCheck, update::UpdateError>,
     mut stage: impl FnMut(
-        &Version,
-        &str,
-        &str,
+        &update::Manifest,
         &mut dyn FnMut(usize, Option<usize>),
     ) -> Result<PathBuf, update::UpdateError>,
     on_event: &mut impl FnMut(UpdateEvent),
@@ -93,10 +103,7 @@ fn run_check_with(
         on_event(UpdateEvent::UpToDate);
         return;
     };
-    let version_text = format!(
-        "{}.{}.{}",
-        version.major, version.minor, version.patch
-    );
+    let version_text = format!("{}.{}.{}", version.major, version.minor, version.patch);
     match mode {
         UpdateMode::Off => {}
         UpdateMode::Notify => on_event(UpdateEvent::Available {
@@ -109,26 +116,20 @@ fn run_check_with(
                 percent: 0,
             });
             let mut last_bucket: Option<u8> = Some(0);
-            let result = stage(
-                &version,
-                &manifest.url,
-                &manifest.sha256,
-                &mut |received, total| {
-                    let Some(total) = total.filter(|total| *total > 0) else {
-                        return;
-                    };
-                    let percent =
-                        ((received as u64 * 100) / total as u64).min(100) as u8;
-                    let bucket = percent / 5 * 5;
-                    if last_bucket != Some(bucket) {
-                        last_bucket = Some(bucket);
-                        on_event(UpdateEvent::Downloading {
-                            version: version_text.clone(),
-                            percent,
-                        });
-                    }
-                },
-            );
+            let result = stage(&manifest, &mut |received, total| {
+                let Some(total) = total.filter(|total| *total > 0) else {
+                    return;
+                };
+                let percent = ((received as u64 * 100) / total as u64).min(100) as u8;
+                let bucket = percent / 5 * 5;
+                if last_bucket != Some(bucket) {
+                    last_bucket = Some(bucket);
+                    on_event(UpdateEvent::Downloading {
+                        version: version_text.clone(),
+                        percent,
+                    });
+                }
+            });
             match result {
                 Ok(_) => on_event(UpdateEvent::Staged {
                     version: version_text,

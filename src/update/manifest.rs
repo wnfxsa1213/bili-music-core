@@ -7,13 +7,21 @@
 use ed25519_dalek::{Signature, VerifyingKey};
 
 /// 签名载荷的格式版本前缀；改格式时同步变更，旧客户端会判定无效。
+#[cfg(target_os = "linux")]
+pub const PAYLOAD_TAG: &str = "wnfxsa1213/bili-music-core/linux-x86_64/v1";
+#[cfg(not(target_os = "linux"))]
 pub const PAYLOAD_TAG: &str = "bili-music-core-update-v1";
 
 /// 内置更新公钥（ed25519 32 字节，十六进制）。
 ///
 /// 对应私钥不在仓库中，仅由发布机保存在 `%USERPROFILE%\.bili-music-core\update.key`。
 /// 生成方式：`cargo run --example update-keygen`。
+#[cfg(not(target_os = "linux"))]
 pub const UPDATE_PUBKEY_HEX: &str = "bb73a366628a9ab51365627758c75b990bc1a510614fd5d58798cdb93f4b7b45";
+
+/// Linux fork 的独立发布公钥。
+#[cfg(target_os = "linux")]
+pub const UPDATE_PUBKEY_HEX: &str = "9ad7f25626d178602ba6ec24a95166a86299413becc93f140e27f21c54ac3566";
 
 /// 更新清单校验错误。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,7 +56,7 @@ impl std::fmt::Display for UpdateError {
 impl std::error::Error for UpdateError {}
 
 /// 更新清单。
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub struct Manifest {
     /// 新版本号，如 `0.2.0`。
     pub version: String,

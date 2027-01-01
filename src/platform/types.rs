@@ -168,9 +168,21 @@ pub fn is_supported_vk(vk: u32) -> bool {
         || (0x25..=0x28).contains(&vk)
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(not(windows), allow(dead_code))]
 pub enum PlatformEvent {
+    #[cfg(target_os = "linux")]
+    TrayAvailable(bool),
+    #[cfg(target_os = "linux")]
+    Raise,
+    #[cfg(target_os = "linux")]
+    Quit,
+    #[cfg(target_os = "linux")]
+    Stop,
+    #[cfg(target_os = "linux")]
+    Seek(i64, i64),
+    #[cfg(target_os = "linux")]
+    Volume(f32),
     MediaButton(MediaButton),
     GlobalHotKey(GlobalHotKey),
     Suspend,

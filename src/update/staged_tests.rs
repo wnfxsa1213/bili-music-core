@@ -1,3 +1,8 @@
+#[cfg(target_os = "linux")]
+const TEST_FILE: &str = "bili-music-core-update-9.8.7.linux-x86_64";
+#[cfg(not(target_os = "linux"))]
+const TEST_FILE: &str = "bili-music-core-update-9.8.7.exe";
+
 use super::install::REPLACER_SCRIPT;
 use super::staged::finalize_staged;
 use super::*;
@@ -84,7 +89,7 @@ fn failed_record_is_per_version() {
 fn staged_exe_path_follows_version() {
     let dir = PathBuf::from("C:/tmp/update");
     let path = staged_exe_path(&dir, "9.8.7").expect("应能解析");
-    assert!(path.ends_with("bili-music-core-update-9.8.7.exe"));
+    assert!(path.ends_with(TEST_FILE));
     assert!(staged_exe_path(&dir, "乱写").is_none());
 }
 

@@ -23,7 +23,7 @@ fn up_to_date_emits_single_event() {
     run_check_with(
         UpdateMode::Silent,
         || Ok(UpdateCheck::UpToDate),
-        |_, _, _, _| panic!("无新版本不应下载"),
+        |_, _| panic!("无新版本不应下载"),
         &mut |event| events.push(event),
     );
     assert_eq!(events, vec![UpdateEvent::UpToDate]);
@@ -35,7 +35,7 @@ fn notify_mode_reports_new_version_without_download() {
     run_check_with(
         UpdateMode::Notify,
         || Ok(available()),
-        |_, _, _, _| panic!("仅提示模式不应下载"),
+        |_, _| panic!("仅提示模式不应下载"),
         &mut |event| events.push(event),
     );
     assert_eq!(
@@ -53,7 +53,10 @@ fn silent_mode_downloads_throttled_progress_and_stages() {
     run_check_with(
         UpdateMode::Silent,
         || Ok(available()),
-        |version, url, sha, progress| {
+        |manifest, progress| {
+            let version = &Version::parse(&manifest.version).unwrap();
+            let url = &manifest.url;
+            let sha = &manifest.sha256;
             assert_eq!(version, &Version::parse("0.2.0").unwrap());
             assert!(url.ends_with("app.exe"));
             assert!(sha.starts_with("012345"));
@@ -72,7 +75,10 @@ fn silent_mode_downloads_throttled_progress_and_stages() {
         })
         .collect();
     assert_eq!(downloading.first(), Some(&0), "开始下载应先提示 0%");
-    assert!(downloading.windows(2).all(|pair| pair[0] <= pair[1]), "进度应单调");
+    assert!(
+        downloading.windows(2).all(|pair| pair[0] <= pair[1]),
+        "进度应单调"
+    );
     assert_eq!(downloading.last(), Some(&100));
     assert!(downloading.len() < 10, "进度应按 5% 粒度节流");
     assert_eq!(
@@ -89,7 +95,7 @@ fn silent_mode_stage_failure_emits_failed() {
     run_check_with(
         UpdateMode::Silent,
         || Ok(available()),
-        |_, _, _, _| {
+        |_, _| {
             Err(UpdateError::Staging(
                 "版本 0.2.0 曾更新失败，已跳过".to_string(),
             ))
@@ -108,7 +114,7 @@ fn check_error_emits_failed() {
     run_check_with(
         UpdateMode::Notify,
         || Err(UpdateError::Download("模拟断网".to_string())),
-        |_, _, _, _| panic!("检查失败不应下载"),
+        |_, _| panic!("检查失败不应下载"),
         &mut |event| events.push(event),
     );
     match events.as_slice() {
@@ -123,7 +129,7 @@ fn off_mode_ignores_available() {
     run_check_with(
         UpdateMode::Off,
         || Ok(available()),
-        |_, _, _, _| panic!("关闭模式不应下载"),
+        |_, _| panic!("关闭模式不应下载"),
         &mut |event| events.push(event),
     );
     assert!(events.is_empty());

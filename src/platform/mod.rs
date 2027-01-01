@@ -5,6 +5,10 @@ mod smtc;
 #[cfg(windows)]
 mod theme;
 mod types;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::PlatformIntegration;
 #[cfg(windows)]
 mod chrome;
 #[cfg(windows)]
@@ -27,7 +31,7 @@ pub(crate) use chrome::find_main_window;
 pub use theme::system_uses_light_theme;
 #[cfg(windows)]
 pub use win::PlatformIntegration;
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 pub use stub::PlatformIntegration;
 
 #[cfg(not(windows))]
@@ -43,7 +47,7 @@ pub fn system_uses_light_theme() -> bool {
     false
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 mod stub {
     use super::{HotKeyConfig, PlatformEvent, PlatformPlaybackState};
 

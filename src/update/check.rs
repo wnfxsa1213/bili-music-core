@@ -27,11 +27,19 @@ pub enum UpdateCheck {
 
 /// 请求线上清单并检查是否有新版本。
 pub fn check_for_update() -> Result<UpdateCheck, UpdateError> {
-    check_from_candidates_with_key(
+    if cfg!(all(target_os = "linux", not(target_arch = "x86_64"))) {
+        return Err(UpdateError::Download("暂未提供该架构的 Linux 更新包".into()));
+    }
+    let result = check_from_candidates_with_key(
         &endpoints::candidates(endpoints::LATEST_MANIFEST),
         &version::current(),
         UPDATE_PUBKEY_HEX,
-    )
+    )?;
+    #[cfg(target_os = "linux")]
+    if let UpdateCheck::Available { manifest, .. } = &result {
+        super::linux::validate_asset(manifest)?;
+    }
+    Ok(result)
 }
 
 /// 按给定候选地址与公钥检查更新（单测注入测试密钥）。
@@ -86,6 +94,10 @@ async fn fetch_manifest(client: &Client, url: &str) -> Result<Manifest, UpdateEr
         ));
     }
     let status = response.status();
+    #[cfg(target_os = "linux")]
+    if status.as_u16() == 404 && url == endpoints::LATEST_MANIFEST {
+        return Err(UpdateError::Download("独立仓库暂无 Linux 更新清单".into()));
+    }
     if !status.is_success() {
         return Err(UpdateError::Download(format!(
             "获取更新清单返回 HTTP {}",

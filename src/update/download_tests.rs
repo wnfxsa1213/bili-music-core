@@ -1,3 +1,8 @@
+#[cfg(target_os = "linux")]
+const TEST_FILE: &str = "bili-music-core-update-9.8.7.linux-x86_64";
+#[cfg(not(target_os = "linux"))]
+const TEST_FILE: &str = "bili-music-core-update-9.8.7.exe";
+
 use super::download::{download_from_candidates, download_update};
 use super::*;
 use sha2::{Digest, Sha256};
@@ -87,9 +92,9 @@ fn downloads_verifies_and_reports_progress() {
     )
     .expect("下载应成功");
     assert_eq!(std::fs::read(&path).expect("读取"), body);
-    assert!(path.ends_with("bili-music-core-update-9.8.7.exe"));
+    assert!(path.ends_with(TEST_FILE));
     assert!(
-        !dir.0.join("bili-music-core-update-9.8.7.exe.part").exists(),
+        !dir.0.join(format!("{TEST_FILE}.part")).exists(),
         "临时文件应已重命名"
     );
     let last = progress.last().copied().expect("应有进度回调");
@@ -106,11 +111,11 @@ fn digest_mismatch_cleans_up_and_fails() {
         .expect_err("摘要不符应失败");
     assert!(matches!(err, UpdateError::Download(_)));
     assert!(
-        !dir.0.join("bili-music-core-update-9.8.7.exe").exists(),
+        !dir.0.join(TEST_FILE).exists(),
         "不应留下最终文件"
     );
     assert!(
-        !dir.0.join("bili-music-core-update-9.8.7.exe.part").exists(),
+        !dir.0.join(format!("{TEST_FILE}.part")).exists(),
         "不应留下临时文件"
     );
 }
@@ -159,7 +164,7 @@ fn rejects_oversized_response() {
     assert!(matches!(err, UpdateError::Download(_)));
     assert!(err.to_string().contains("最大允许大小"), "{err}");
     assert!(
-        !dir.0.join("bili-music-core-update-9.8.7.exe.part").exists(),
+        !dir.0.join(format!("{TEST_FILE}.part")).exists(),
         "不应留下临时文件"
     );
 }

@@ -4,10 +4,19 @@
 //! 更换镜像不需要重新发版。
 
 /// GitHub 规范地址：最新版清单。
+#[cfg(target_os = "linux")]
+pub const LATEST_MANIFEST: &str =
+    "https://github.com/wnfxsa1213/bili-music-core/releases/latest/download/latest-linux-x86_64.json";
+
+#[cfg(not(target_os = "linux"))]
 pub const LATEST_MANIFEST: &str =
     "https://github.com/bd-dxg/bili-music-core/releases/latest/download/latest.json";
 
 /// 加速镜像前缀（按优先顺序尝试）。
+#[cfg(target_os = "linux")]
+pub const MIRRORS: [&str; 0] = [];
+
+#[cfg(not(target_os = "linux"))]
 pub const MIRRORS: [&str; 3] = [
     "https://gh-proxy.org/",
     "https://cdn.gh-proxy.org/",

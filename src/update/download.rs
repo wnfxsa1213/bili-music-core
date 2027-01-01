@@ -26,8 +26,13 @@ const MAX_DOWNLOAD_BYTES: u64 = 512 * 1024 * 1024;
 
 /// 暂存 exe 文件名（由版本号推导，与暂存标记配套）。
 pub(super) fn staged_file_name(version: &Version) -> String {
+    let extension = if cfg!(target_os = "linux") {
+        "linux-x86_64"
+    } else {
+        "exe"
+    };
     format!(
-        "bili-music-core-update-{}.{}.{}.exe",
+        "bili-music-core-update-{}.{}.{}.{extension}",
         version.major, version.minor, version.patch
     )
 }
@@ -115,6 +120,7 @@ pub(super) fn download_from_candidates(
     std::fs::create_dir_all(dest_dir)
         .map_err(|e| UpdateError::Download(format!("创建更新目录失败：{e}")))?;
     let final_path = dest_dir.join(staged_file_name(version));
+    #[cfg(not(target_os = "linux"))]
     let part_path = dest_dir.join(format!("{}.part", staged_file_name(version)));
     let client = build_client(DOWNLOAD_TIMEOUT)?;
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -128,15 +134,31 @@ pub(super) fn download_from_candidates(
             last_error = UpdateError::Download(format!("不支持的下载地址：{candidate}"));
             continue;
         }
+        #[cfg(target_os = "linux")]
+        let mut part = tempfile::NamedTempFile::new_in(dest_dir)
+            .map_err(|e| UpdateError::Download(e.to_string()))?;
+        #[cfg(not(target_os = "linux"))]
+        let mut part = File::create(&part_path)
+            .map_err(|e| UpdateError::Download(format!("创建临时文件失败：{e}")))?;
+        #[cfg(target_os = "linux")]
+        let file = part.as_file_mut();
+        #[cfg(not(target_os = "linux"))]
+        let file = &mut part;
         let result = runtime.block_on(fetch_candidate(
             &client,
             candidate,
-            &part_path,
+            file,
             &expected,
             &mut on_progress,
         ));
+        #[cfg(not(target_os = "linux"))]
+        drop(part);
         match result {
             Ok(()) => {
+                #[cfg(target_os = "linux")]
+                part.persist(&final_path)
+                    .map_err(|e| UpdateError::Download(format!("更新包落盘失败：{e}")))?;
+                #[cfg(not(target_os = "linux"))]
                 if let Err(err) = std::fs::rename(&part_path, &final_path) {
                     let _ = std::fs::remove_file(&part_path);
                     return Err(UpdateError::Download(format!("更新包落盘失败：{err}")));
@@ -144,6 +166,7 @@ pub(super) fn download_from_candidates(
                 return Ok(final_path);
             }
             Err(err) => {
+                #[cfg(not(target_os = "linux"))]
                 let _ = std::fs::remove_file(&part_path);
                 last_error = err;
             }
@@ -155,7 +178,7 @@ pub(super) fn download_from_candidates(
 async fn fetch_candidate(
     client: &Client,
     url: &str,
-    part_path: &Path,
+    file: &mut File,
     expected: &str,
     on_progress: &mut impl FnMut(usize, Option<usize>),
 ) -> Result<(), UpdateError> {
@@ -166,7 +189,9 @@ async fn fetch_candidate(
         .await
         .map_err(|e| UpdateError::Download(format!("连接下载地址失败：{}", e.without_url())))?;
     if !is_allowed_url(response.url().as_str()) {
-        return Err(UpdateError::Download("下载地址被重定向到不支持的协议".into()));
+        return Err(UpdateError::Download(
+            "下载地址被重定向到不支持的协议".into(),
+        ));
     }
     let status = response.status();
     if !status.is_success() {
@@ -182,8 +207,6 @@ async fn fetch_candidate(
             MAX_DOWNLOAD_BYTES / (1024 * 1024)
         )));
     }
-    let mut file = File::create(part_path)
-        .map_err(|e| UpdateError::Download(format!("创建临时文件失败：{e}")))?;
     let mut hasher = Sha256::new();
     let mut received = 0usize;
     let mut response = response;
@@ -210,7 +233,8 @@ async fn fetch_candidate(
     }
     file.flush()
         .map_err(|e| UpdateError::Download(format!("写入更新包失败：{e}")))?;
-    drop(file);
+    file.sync_all()
+        .map_err(|e| UpdateError::Download(e.to_string()))?;
     let actual = encode_hex(&hasher.finalize());
     if actual != expected {
         return Err(UpdateError::Download(format!(

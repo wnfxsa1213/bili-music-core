@@ -42,18 +42,18 @@ export component SettingsUpdateSection inherits VerticalLayout {
         }
     }
 
-    if !Desktop.linux : Rectangle {
+    Rectangle {
         height: 1px;
         background: Theme.border;
     }
 
-    if !Desktop.linux : Text {
-        text: "更新方式";
+    Text {
+        text: Desktop.linux ? "更新方式（Linux 独立版）" : "更新方式";
         color: Theme.text-secondary;
         font-size: 14px;
         font-weight: 600;
     }
-    if !Desktop.linux : HorizontalLayout {
+    HorizontalLayout {
         spacing: 8px;
         cross-axis-alignment: center;
         FlatButton {
@@ -84,7 +84,7 @@ export component SettingsUpdateSection inherits VerticalLayout {
             }
         }
     }
-    if !Desktop.linux : Text {
+    Text {
         text: root.status-text;
         color: Theme.text-muted;
         font-size: 14px;
@@ -93,7 +93,7 @@ export component SettingsUpdateSection inherits VerticalLayout {
         max-height: 54px;
         vertical-alignment: top;
     }
-    if !Desktop.linux : HorizontalLayout {
+    HorizontalLayout {
         alignment: end;
         FlatButton {
             label: root.check-label;
