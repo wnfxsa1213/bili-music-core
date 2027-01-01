@@ -2,6 +2,8 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender};
 use std::thread::{self, JoinHandle};
 
+use tokio::sync::watch;
+
 use bili_music_core::bilibili::{BilibiliClient, VideoCard, VideoInput, parse_video_input};
 
 use crate::ui::error::bilibili_error;
@@ -15,6 +17,7 @@ pub(crate) trait SearchSource: Send {
 /// 独立搜索线程：持有 Tokio 运行时与 B 站客户端，避免网络搜索阻塞 UI 或数据库 worker。
 pub(crate) struct SearchWorker {
     sender: Option<Sender<SearchCommand>>,
+    cancel: watch::Sender<bool>,
     join: Option<JoinHandle<()>>,
 }
 
@@ -25,7 +28,7 @@ impl SearchWorker {
         on_event: impl Fn(SearchEvent) + Send + 'static,
     ) -> Self {
         Self::spawn_source(
-            Box::new(BilibiliSearchSource::create),
+            BilibiliSearchSource::create,
             sender,
             receiver,
             Box::new(on_event),
@@ -39,20 +42,18 @@ impl SearchWorker {
         receiver: Receiver<SearchCommand>,
         on_event: impl Fn(SearchEvent) + Send + 'static,
     ) -> Self {
-        Self::spawn_source(
-            Box::new(move || Ok(source)),
-            sender,
-            receiver,
-            Box::new(on_event),
-        )
+        Self::spawn_source(move |_| Ok(source), sender, receiver, Box::new(on_event))
     }
 
     fn spawn_source(
-        factory: Box<dyn FnOnce() -> Result<Box<dyn SearchSource>, UiError> + Send>,
+        factory: impl FnOnce(watch::Receiver<bool>) -> Result<Box<dyn SearchSource>, UiError>
+        + Send
+        + 'static,
         sender: Sender<SearchCommand>,
         receiver: Receiver<SearchCommand>,
         on_event: Box<dyn Fn(SearchEvent) + Send + 'static>,
     ) -> Self {
+        let (cancel, shutdown) = watch::channel(false);
         let worker_sender = sender.clone();
         let join = thread::Builder::new()
             .name("bili-music-search".to_string())
@@ -63,17 +64,26 @@ impl SearchWorker {
                 while let Ok(command) = receiver.recv() {
                     match command {
                         SearchCommand::Search { token, input } => {
+                            if *shutdown.borrow() {
+                                break;
+                            }
                             let source = source.get_or_insert_with(|| {
-                                factory.take().map(|create| create()).unwrap_or_else(|| {
-                                    Err(UiError {
-                                        message: "搜索服务不可用，请重启应用".to_string(),
+                                factory
+                                    .take()
+                                    .map(|create| create(shutdown.clone()))
+                                    .unwrap_or_else(|| {
+                                        Err(UiError {
+                                            message: "搜索服务不可用，请重启应用".to_string(),
+                                        })
                                     })
-                                })
                             });
                             let result = match source {
                                 Ok(source) => source.search(&input),
                                 Err(err) => Err(err.clone()),
                             };
+                            if *shutdown.borrow() {
+                                break;
+                            }
                             on_event(SearchEvent::Results { token, result });
                         }
                         SearchCommand::Shutdown => break,
@@ -83,6 +93,7 @@ impl SearchWorker {
             .ok();
         Self {
             sender: Some(worker_sender),
+            cancel,
             join,
         }
     }
@@ -94,6 +105,8 @@ impl SearchWorker {
 
 impl Drop for SearchWorker {
     fn drop(&mut self) {
+        // 队列消息只能唤醒空闲线程，另行取消正在等待网络的搜索。
+        let _ = self.cancel.send(true);
         if let Some(sender) = &self.sender {
             let _ = sender.send(SearchCommand::Shutdown);
         }
@@ -107,10 +120,11 @@ impl Drop for SearchWorker {
 struct BilibiliSearchSource {
     runtime: tokio::runtime::Runtime,
     client: Arc<BilibiliClient>,
+    shutdown: watch::Receiver<bool>,
 }
 
 impl BilibiliSearchSource {
-    fn create() -> Result<Box<dyn SearchSource>, UiError> {
+    fn create(shutdown: watch::Receiver<bool>) -> Result<Box<dyn SearchSource>, UiError> {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -122,29 +136,92 @@ impl BilibiliSearchSource {
         Ok(Box::new(Self {
             runtime,
             client: Arc::new(client),
+            shutdown,
         }))
+    }
+
+    async fn query(&self, input: &str) -> Result<Vec<VideoCard>, UiError> {
+        let result = match parse_video_input(input) {
+            VideoInput::Keyword(keyword) => self.client.search_video_cards(&keyword).await,
+            // 裸 BV 号：多 P 视频展开成多首供用户勾选。
+            VideoInput::Bvid(bvid) => self.client.video_cards(&bvid).await,
+            // 带 p= 的链接：直接定位到该分 P，只返回这一首。
+            VideoInput::BvidPage { bvid, page } => self
+                .client
+                .video_card_at(&bvid, Some(page))
+                .await
+                .map(|card| vec![card]),
+            VideoInput::ShortLink(link) => match self.client.resolve_short_bvid(&link).await {
+                Ok(bvid) => self.client.video_cards(&bvid).await,
+                Err(err) => Err(err),
+            },
+            VideoInput::Invalid(message) => return Err(UiError { message }),
+        };
+        result.map_err(|err| bilibili_error(err, "搜索歌曲"))
     }
 }
 
 impl SearchSource for BilibiliSearchSource {
     fn search(&self, input: &str) -> Result<Vec<VideoCard>, UiError> {
-        let result = match parse_video_input(input) {
-            VideoInput::Keyword(keyword) => self
-                .runtime
-                .block_on(self.client.search_video_cards(&keyword)),
-            // 裸 BV 号：多 P 视频展开成多首供用户勾选。
-            VideoInput::Bvid(bvid) => self.runtime.block_on(self.client.video_cards(&bvid)),
-            // 带 p= 的链接：直接定位到该分 P，只返回这一首。
-            VideoInput::BvidPage { bvid, page } => self
-                .runtime
-                .block_on(self.client.video_card_at(&bvid, Some(page)))
-                .map(|card| vec![card]),
-            VideoInput::ShortLink(link) => self.runtime.block_on(async {
-                let bvid = self.client.resolve_short_bvid(&link).await?;
-                self.client.video_cards(&bvid).await
-            }),
-            VideoInput::Invalid(message) => return Err(UiError { message }),
-        };
-        result.map_err(|err| bilibili_error(err, "搜索歌曲"))
+        let mut shutdown = self.shutdown.clone();
+        self.runtime.block_on(async {
+            tokio::select! {
+                biased;
+                _ = shutdown.wait_for(|stop| *stop) => Err(UiError { message: "搜索已取消".into() }),
+                result = self.query(input) => result,
+            }
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    #[test]
+    fn dropping_worker_interrupts_pending_search_without_sending_results() {
+        struct Pending(watch::Receiver<bool>, Sender<()>, Sender<()>);
+        impl SearchSource for Pending {
+            fn search(&self, _: &str) -> Result<Vec<VideoCard>, UiError> {
+                self.1.send(()).unwrap();
+                let mut shutdown = self.0.clone();
+                let runtime = tokio::runtime::Builder::new_current_thread()
+                    .enable_time()
+                    .build()
+                    .unwrap();
+                runtime.block_on(async {
+                    tokio::time::timeout(Duration::from_secs(3), shutdown.wait_for(|stop| *stop))
+                        .await
+                        .expect("search was not cancelled")
+                        .unwrap();
+                });
+                self.2.send(()).unwrap();
+                Ok(vec![])
+            }
+        }
+        let (tx, rx) = mpsc::channel();
+        let (started, ready) = mpsc::channel();
+        let (cancelled, observed) = mpsc::channel();
+        let (output, events) = mpsc::channel();
+        let worker = SearchWorker::spawn_source(
+            move |stop| Ok(Box::new(Pending(stop, started, cancelled))),
+            tx.clone(),
+            rx,
+            Box::new(move |event| output.send(event).unwrap()),
+        );
+        tx.send(SearchCommand::Search {
+            token: 1,
+            input: "test".into(),
+        })
+        .unwrap();
+        ready.recv_timeout(Duration::from_secs(3)).unwrap();
+        drop(worker);
+        observed.try_recv().expect("搜索线程未收到退出信号");
+        assert!(matches!(
+            events.try_recv(),
+            Err(mpsc::TryRecvError::Disconnected)
+        ));
     }
 }
